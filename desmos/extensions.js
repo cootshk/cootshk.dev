@@ -29,6 +29,7 @@
 // An extension is a plain object handed to extension(). Every hook is optional:
 //
 //   patches: [...]          declarative rewrites of the Desmos bundle text
+//   worker: ["name", ...]   members of this object that Desmos' worker gets a copy of
 //   html(doc, ctx)          mutate the proxied page before it replaces this one
 //   source(js, ctx) -> js   rewrite the Desmos bundle text
 //   setup(ctx) -> data      may fetch; the result is handed to ui(), main() and ready()
@@ -123,10 +124,15 @@ function extension(def) {
  *   extension({ id: "core", patches: [{ match: /\i\.getURL\(\)/, replace: "$self.url($&)" }],
  *               url(href) { ... } })
  *
- * becomes `window.Extensions["core"].url(...)` in the bundle. It is expanded before String.replace
+ * becomes `window.Extensions.core.url(...)` in the bundle. It is expanded before String.replace
  * sees the string, so `$$self` is still the literal "$self" that a `$$` asks for, and it is
  * only for `replace` written as a string: a function returns its replacement literally, and
  * one that wants its own def already has it in scope.
+ *
+ * It carries no quotes, so it is as at home inside the shared module - which the bundle holds
+ * as one double-quoted string - as out of it; an id that is not an identifier can't manage
+ * that and gets `window.Extensions["my-id"]`. In code that runs in Desmos' worker it reaches
+ * the members named in `worker` (see the worker section below).
  *
  * A patch that matches nothing is an error rather than a no-op: the extension is dropped
  * for the rest of the load and says so in the console, instead of silently half-applying
@@ -185,7 +191,11 @@ function countMatches(js, match) {
  */
 function expandSelf(replace, id) {
     return replace.replace(/\$\$|\$self\b/g, (token) =>
-        token === "$$" ? token : `window.Extensions[${JSON.stringify(id)}]`
+        token === "$$"
+            ? token
+            : /^[A-Za-z_$][\w$]*$/.test(id)
+              ? `window.Extensions.${id}`
+              : `window.Extensions[${JSON.stringify(id)}]`
     );
 }
 
@@ -231,6 +241,63 @@ function patchSource(def) {
         const patched = applyPatches(def.patches, js, def.id);
         return source ? source.call(def, patched, ctx) : patched;
     };
+}
+
+// ---------------------------------------------------------------------------
+// the worker
+// ---------------------------------------------------------------------------
+
+/**
+ * Desmos compiles expressions in a Worker it builds from a string in its bundle, so code a
+ * patch puts into the compiler runs there - and none of this file does. `worker` names the
+ * members of an extension that the worker should have too:
+ *
+ *   extension({ id: "matrices", worker: ["describe"], describe(type) { ... },
+ *               patches: [{ match: /.../, replace: "$self.describe($1)" }] })
+ *
+ * The loader writes them into the front of the worker as `Extensions[id]` on its global, and
+ * Desmos' worker sets `self.window = self` before it compiles anything, so `$self` reaches the
+ * same members from patched code on either side. Not while the bundle is first evaluated in
+ * the worker, though: window is not there yet, so patched code may call $self only from
+ * inside a function.
+ *
+ * They go over as source text. A function has to stand on its own - nothing it closed over
+ * in the file it was written in comes with it - and reaches its siblings through `this`.
+ * Anything else goes over as JSON.
+ */
+
+/** One `worker` member of `def`, as a JavaScript expression. */
+function workerMember(def, name) {
+    const value = def[name];
+    if (typeof value !== "function")
+        return JSON.stringify(value) ?? "undefined";
+    const source = String(value);
+    // A method written `name() {}` is not an expression on its own; an object literal holds it.
+    try {
+        new Function(`(${source})`);
+        return source;
+    } catch {
+        return `({${source}})[${JSON.stringify(name)}]`;
+    }
+}
+
+/** What runs first in Desmos' worker for these defs, or "" when none of them asked for it. */
+function workerSource(defs) {
+    const entries = defs
+        .filter((def) => def.worker && def.worker.length)
+        .map(
+            (def) =>
+                `Extensions[${JSON.stringify(def.id)}]={` +
+                def.worker
+                    .map(
+                        (name) =>
+                            `${JSON.stringify(name)}:${workerMember(def, name)}`
+                    )
+                    .join(",") +
+                "};"
+        );
+    if (!entries.length) return "";
+    return `(function(){var Extensions=self.Extensions=self.Extensions||{};${entries.join("")}})();\n`;
 }
 
 // ---------------------------------------------------------------------------

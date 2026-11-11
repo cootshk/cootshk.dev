@@ -80,6 +80,29 @@ a pattern that is looser than it looks gives itself away. Turn _Regex_ off and t
 the literal string a `match` written as one would be, found everywhere it occurs - each of
 them a place the patch would change, just as `count` counts them.
 
+### Calling back from patched code
+
+`$self` in a string `replace` expands to `window.Extensions.<id>`, this extension's own
+object, so patched-in code can call the extension:
+
+```js
+extension({
+    id: "matrices",
+    worker: ["describe"],
+    describe(type) { ... },
+    patches: [{ match: /.../, replace: "$1($self.describe($2))" }]
+});
+```
+
+Desmos compiles expressions in a Worker, and code patched into the compiler runs there,
+where this window and its `Extensions` do not exist. `worker` names the members the worker
+needs. The loader writes them, as source, to the front of Desmos' worker as that worker's own
+`Extensions.<id>`, so `$self` works on either side. They are copied as text, so a function
+has to stand on its own: nothing it closed over comes along, and it reaches its neighbours
+through `this`. `$self` only exists in the worker once Desmos has started it, so call it
+from inside a function, not from top-level bundle code. `logInternalErrors` is the worked
+example.
+
 ## Drawing UI
 
 Desmos owns the whole document, so an extension that wants to show something

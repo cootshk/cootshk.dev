@@ -564,7 +564,8 @@ async function guard(entry, fn) {
 /** Apply the source hooks to Desmos' bundle; null when nothing wanted to patch it. */
 async function patchBundle(buildUrl, active, context) {
     const patchers = active.filter((entry) => entry.def.source);
-    if (!buildUrl || !patchers.length) return null;
+    const workers = active.filter((entry) => entry.def.worker);
+    if (!buildUrl || (!patchers.length && !workers.length)) return null;
 
     const res = await fetch(buildUrl);
     if (!res.ok)
@@ -578,7 +579,37 @@ async function patchBundle(buildUrl, active, context) {
         );
         if (typeof next === "string") text = next;
     }
+    // After the source hooks, so an extension they dropped leaves nothing in the worker.
+    const prelude = workerSource(
+        workers.filter((entry) => !entry.failed).map((entry) => entry.def)
+    );
+    if (prelude) text = intoWorker(text, prelude);
     return makeBlob(text, "text/javascript");
+}
+
+/**
+ * The bundle with `prelude` run first in Desmos' worker, whose source is a template literal
+ * in it. See `worker` in extensions.js.
+ */
+function intoWorker(text, prelude) {
+    const start = /const __dcg_worker_source__\s*=\s*`/g;
+    const found = [...text.matchAll(start)];
+    if (found.length !== 1) {
+        console.error(
+            `desmos: found Desmos' worker source ${found.length} times rather than once; ` +
+                "extensions' worker members are not there"
+        );
+        return text;
+    }
+    const at = found[0].index + found[0][0].length;
+    // Interpolated as a string literal, so nothing in it needs escaping for the template.
+    return (
+        text.slice(0, at) +
+        "${" +
+        JSON.stringify(prelude) +
+        "}" +
+        text.slice(at)
+    );
 }
 
 /** Start Desmos: `src` is our patched blob, or the original URL when nothing patched it. */
