@@ -6,27 +6,14 @@ extension({
             match: /(\i.length)>32(\)throw)/,
             replace: "$1>100000000$2"
         },
-        {
-            match: /if\(\i\(\i,this\.model\.config\.maxResizingMatrixSize\)\)/,
-            replace: "if(false)"
-        },
-        {
-            match: /maxResizingMatrixSize:9/,
-            replace: "maxResizingMatrixSize:100"
-        },
-        /*
-        This is the matrix action check:
-        function iq(e) {
-        if (e.length > 9 || e[0].length > 9) throw i1(9);
-        }
-         */
+        // matrix action check
         {
             match: /if\(\i\.length>9\|\|\i\[0]\.length>9\)/,
             replace: "if(false)"
         },
         // functions
         {
-            match: /\i\.includes\(\i\)\|\|(?=\i\.restrictedFunctions)/g,
+            match: /\i\.includes\(\i\)\|\|(?=\i\.restrictedFunctions)/,
             replace: "",
             count: 1
         }
@@ -37,6 +24,7 @@ extension({
             const config = original.call(Calc.controller, e);
             config.autoOperatorNames +=
                 " rowMatrix zeroMatrix hcat vcat matrixElement rowCount colCount submatrix";
+            config.maxResizingMatrixSize = 100000000;
             return config;
         };
     }
