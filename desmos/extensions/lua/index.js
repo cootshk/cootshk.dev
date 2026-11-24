@@ -271,7 +271,6 @@
                 // it is the one bridge.js, runner.js and editor.js add themselves to. Follow
                 // it, or `lua.bridge` here would be forever undefined.
                 lua = window.Extensions.lua;
-                lua.Calc = calc;
 
                 menu();
 
