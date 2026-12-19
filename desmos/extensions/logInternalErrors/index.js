@@ -234,7 +234,7 @@ shared-calculator-extension-no-arguments = no arguments`;
             {
                 // Transformations, whose overloads ($4) are [transformation, what it moves]:
                 // called as a transformation, the first of those is the transformation itself.
-                match: /(throw \i\(\i,\i\(\i,\i\),\{blockExport:\i\.areAllArgsConstant\(\i\)\})(\)\}else throw \i\(\i,\i\(\i,\i\),\{blockExport:\i\.areAllArgsConstant\(\i\)\})(\)\}return \i\(\i,\i,\i,(\i)\))/,
+                match: /(throw \i\(\i,\i\(\i,\i\),\{blockExport:\i\.areAllArgsConstant\(\i\)\})(\)\}else throw \i\(\i,\i\(\i,\i\),\{blockExport:\i\.areAllArgsConstant\(\i\)\})(\)\}return \i\(\i,\i,\i,(\[\.\.\.\i,\.\.\.\i])\))/,
                 replace: "$1,$4.map(x=>x.match.slice(1))$2,$4$3",
                 count: 1
             },

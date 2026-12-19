@@ -7,3 +7,8 @@
     overflow-x: auto;
     scrollbar-width: none;
 }
+
+/* Hide the audio trace button (for alignment) */
+div.dcg-keypad-btn-container.dcg-disabled:has([dcg-command="Audio"]) {
+    display: none !important;
+}

@@ -191,7 +191,7 @@ extension({
             count: 1
         },
         {
-            match: /function (\i)\(\i,\i,\i=\{}\)\{let \i=\i\.dispatch;return \i\[\i]\(\i,\i,\i,\i\)}function \i\(\i=1\)\{return \i\("div",\{style:\i\(`flex-grow:\$\{\i}`\)}\)}var (\i)=class extends \i\{constructor\(\)\{super\(\.\.\.arguments\);[\s\S]*?};/,
+            match: /function (\i)\(\i,\i,\i=\{}\)\{let \i=\i\.dispatch;return \i\[\i]\(\i,\i,\i,\i\)}function \i\(\i=1\)\{return \i\("div",\{style:\i\(`flex-grow:\$\{\i}`\)[^}]*}\)}var (\i)=class extends \i\{constructor\(\)\{super\(\.\.\.arguments\);[\s\S]*?};/,
             replace: "$&$self.base($1,$2);",
             count: 1
         },
